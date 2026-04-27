@@ -1,0 +1,14 @@
+{
+  "name": "rapid-crisis-response-netlify",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Netlify deploy for Rapid Crisis Response",
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.2"
+  },
+  "devDependencies": {
+    "@netlify/functions": "^2.8.0"
+  }
+}
