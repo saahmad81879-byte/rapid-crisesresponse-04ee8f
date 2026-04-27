@@ -772,7 +772,6 @@ footer{padding:3rem;border-top:1px solid var(--border);display:flex;align-items:
   </div>
 </div>
 
-<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
 <script>
 // Scroll animations
 const fadeEls = document.querySelectorAll('.fade-up');
@@ -843,24 +842,33 @@ function addAlertToDashboard(incident) {
   while (alertFeed.children.length > 5) alertFeed.removeChild(alertFeed.lastChild);
 }
 
-async function updateIncidentCount() {
+let lastIncidentSignature = '';
+
+async function refreshIncidents() {
   try {
-    const response = await fetch('http://localhost:5000/api/incidents');
+    const response = await fetch('/api/incidents');
     const data = await response.json();
-    const activeCount = data.incidents.filter(i => i.status === 'ACTIVE').length;
-    document.getElementById('active-count').textContent = activeCount;
-  } catch (error) { console.error('Error:', error); }
+    const incidents = Array.isArray(data.incidents) ? data.incidents : [];
+    const activeIncidents = incidents.filter(i => i.status === 'ACTIVE');
+    const activeCountEl = document.getElementById('active-count');
+    if (activeCountEl) activeCountEl.textContent = activeIncidents.length;
+
+    const signature = activeIncidents.map(i => `${i.id}:${i.status}`).join('|');
+    if (signature !== lastIncidentSignature) {
+      lastIncidentSignature = signature;
+      const feed = document.getElementById('alert-feed');
+      if (feed) {
+        feed.innerHTML = '';
+        activeIncidents.slice(0, 5).forEach(i => addAlertToDashboard(i));
+      }
+    }
+  } catch (error) {
+    console.error('Failed to load incidents:', error);
+  }
 }
 
-const socket = io('http://localhost:5000');
-socket.on('connect', () => { console.log('✅ Connected'); updateIncidentCount(); });
-socket.on('init', (incidents) => {
-  document.getElementById('alert-feed').innerHTML = '';
-  incidents.forEach(i => addAlertToDashboard(i));
-  updateIncidentCount();
-});
-socket.on('new_incident', (incident) => { addAlertToDashboard(incident); updateIncidentCount(); });
-socket.on('connect_error', (error) => { console.error('❌ Connection error:', error); });
+refreshIncidents();
+setInterval(refreshIncidents, 5000);
 
 if (Notification.permission === 'default') Notification.requestPermission();
 
@@ -920,7 +928,7 @@ document.getElementById('sosBtn')?.addEventListener('click', async () => {
     }
     
     // Send SOS with live location
-    const response = await fetch('http://localhost:5000/api/incident', {
+    const response = await fetch('/api/incident', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -936,6 +944,7 @@ document.getElementById('sosBtn')?.addEventListener('click', async () => {
     
     const result = await response.json();
     console.log('✅ SOS sent with location:', result);
+    refreshIncidents();
     
     // Success visual feedback
     btn.style.background = '#10b981';
@@ -962,7 +971,7 @@ document.getElementById('sosBtn')?.addEventListener('click', async () => {
       
       // Still send SOS without location
       try {
-        await fetch('http://localhost:5000/api/incident', {
+        await fetch('/api/incident', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1037,7 +1046,7 @@ document.getElementById('signinForm')?.addEventListener('submit', async (e) => {
   successMsg.classList.remove('show');
   
   try {
-    const response = await fetch('http://localhost:5000/api/signin', {
+    const response = await fetch('/api/signin', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password })
@@ -1097,7 +1106,7 @@ document.getElementById('signupForm')?.addEventListener('submit', async (e) => {
   }
   
   try {
-    const response = await fetch('http://localhost:5000/api/signup', {
+    const response = await fetch('/api/signup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: fullname, email, password })
@@ -1161,7 +1170,7 @@ async function checkSavedUser() {
   const token = localStorage.getItem('authToken');
   if (token) {
     try {
-      const response = await fetch('http://localhost:5000/api/verify', {
+      const response = await fetch('/api/verify', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -1206,6 +1215,9 @@ window.onclick = function(event) {
   if (event.target === authModal) closeModal();
   if (event.target === signupModal) closeSignupModal();
 }
+
+loadSavedTheme();
+checkSavedUser();
 </script>
 </body>
 </html>
